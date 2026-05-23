@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Multi-Agent Code Review</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>MULTI-AGENT CODE REVIEW</h1>
+    </div>
+    <p class="tagline">Three specialized AI agents review your code in parallel.</p>
+  </header>
+
+  <section class="agents-bar">
+    <div class="agent-card sec">
+      <span class="tag">01</span>
+      <h3>SECURITY</h3>
+      <p>SQLi, secrets, eval, weak crypto</p>
+    </div>
+    <div class="agent-card perf">
+      <span class="tag">02</span>
+      <h3>PERFORMANCE</h3>
+      <p>Nested loops, N+1, sync blocks</p>
+    </div>
+    <div class="agent-card style">
+      <span class="tag">03</span>
+      <h3>STYLE</h3>
+      <p>Docstrings, nesting, long functions</p>
+    </div>
+    <div class="agent-card orch">
+      <span class="tag">→</span>
+      <h3>ORCHESTRATOR</h3>
+      <p>Merges, weights, summarizes</p>
+    </div>
+  </section>
+
+  <main class="main">
+    <div class="panel input-panel">
+      <div class="panel-header">
+        <h2>INPUT CODE</h2>
+        <div class="actions">
+          <button id="loadSampleBtn" class="btn-ghost">Load Sample</button>
+          <label class="toggle">
+            <input type="checkbox" id="useLlmToggle" />
+            <span>LLM scan</span>
+          </label>
+        </div>
+      </div>
+      <textarea id="codeInput" placeholder="# Paste your Python code here..."></textarea>
+      <div class="panel-footer">
+        <span id="charCount" class="char-count">0 chars</span>
+        <button id="reviewBtn" class="btn-primary">RUN REVIEW →</button>
+      </div>
+    </div>
+
+    <div class="panel output-panel">
+      <div class="panel-header">
+        <h2>REVIEW REPORT</h2>
+        <span id="statusBadge" class="badge idle">IDLE</span>
+      </div>
+      <div id="output" class="output-area">
+        <div class="empty-state">
+          <p>No review yet.</p>
+          <p class="hint">Paste code on the left, then click RUN REVIEW.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Multi-Agent Code Review System · Three agents, one report</span>
+  </footer>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

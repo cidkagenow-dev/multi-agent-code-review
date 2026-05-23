@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Agent Code Review System</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .logo {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, #58a6ff, #bc8cff);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  header h1 { font-size: 1.25rem; font-weight: 700; color: #f0f6fc; }
+  header p  { font-size: 0.8rem; color: #8b949e; margin-top: 2px; }
+  .badge {
+    margin-left: auto;
+    background: #1f2937;
+    border: 1px solid #30363d;
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.75rem;
+    color: #58a6ff;
+    white-space: nowrap;
+  }
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 24px 32px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+  .panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid #30363d;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #1c2128;
+  }
+  .panel-header h2 { font-size: 0.9rem; font-weight: 600; color: #f0f6fc; }
+  .panel-header .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-blue   { background: #58a6ff; }
+  .dot-green  { background: #3fb950; }
+  .dot-orange { background: #d29922; }
+  .panel-body { padding: 20px; }
+
+  /* Editor panel */
+  .filename-row {
+    display: flex; gap: 10px; margin-bottom: 12px; align-items: center;
+  }
+  .filename-row label { font-size: 0.8rem; color: #8b949e; white-space: nowrap; }
+  .filename-row input {
+    flex: 1;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    color: #c9d1d9;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .filename-row input:focus { border-color: #58a6ff; }
+  #code-editor {
+    width: 100%;
+    height: 500px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    color: #c9d1d9;
+    font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    padding: 14px;
+    resize: vertical;
+    outline: none;
+    tab-size: 4;
+    transition: border-color .2s;
+  }
+  #code-editor:focus { border-color: #58a6ff; }
+  .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+  .btn {
+    padding: 9px 18px;
+    border-radius: 7px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all .15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .btn-secondary {
+    background: #21262d;
+    color: #c9d1d9;
+    border: 1px solid #30363d;
+  }
+  .btn-secondary:hover { background: #30363d; }
+  .btn-primary {
+    background: #238636;
+    color: #fff;
+    border: 1px solid #2ea043;
+    flex: 1;
+    justify-content: center;
+  }
+  .btn-primary:hover { background: #2ea043; }
+  .btn-primary:disabled { background: #1c2128; color: #484f58; border-color: #30363d; cursor: not-allowed; }
+
+  /* Results panel */
+  #results-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 500px;
+    color: #484f58;
+    gap: 12px;
+  }
+  #results-placeholder svg { opacity: .3; }
+  #results-placeholder p { font-size: 0.9rem; }
+
+  #results-content { display: none; }
+
+  /* Score gauge */
+  .score-section {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 20px;
+    background: #0d1117;
+    border-radius: 10px;
+    margin-bottom: 16px;
+  }
+  .score-circle {
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    border: 4px solid;
+    flex-shrink: 0;
+  }
+  .score-number { font-size: 1.8rem; font-weight: 800; line-height: 1; }
+  .score-label  { font-size: 0.65rem; color: #8b949e; margin-top: 2px; }
+  .score-red    { border-color: #f85149; color: #f85149; }
+  .score-orange { border-color: #d29922; color: #d29922; }
+  .score-green  { border-color: #3fb950; color: #3fb950; }
+
+  .score-meta { flex: 1; }
+  .score-meta h3 { font-size: 1rem; font-weight: 700; color: #f0f6fc; margin-bottom: 8px; }
+  .stats-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat-chip {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .stat-chip .stat-val { font-size: 1.1rem; font-weight: 700; }
+  .stat-chip .stat-key { font-size: 0.7rem; color: #8b949e; margin-top: 1px; }
+  .stat-critical .stat-val { color: #f85149; }
+  .stat-high     .stat-val { color: #d29922; }
+  .stat-total    .stat-val { color: #58a6ff; }
+
+  /* Agent bars */
+  .agent-bars { margin-bottom: 16px; }
+  .agent-bar-row { margin-bottom: 10px; }
+  .agent-bar-label {
+    display: flex; justify-content: space-between;
+    font-size: 0.78rem; margin-bottom: 4px;
+  }
+  .agent-bar-label span:first-child { color: #c9d1d9; }
+  .agent-bar-label span:last-child  { color: #8b949e; font-family: monospace; }
+  .bar-track {
+    height: 8px;
+    background: #21262d;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width .6s ease;
+  }
+
+  /* Markdown report */
+  .report-box {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 16px;
+    max-height: 420px;
+    overflow-y: auto;
+    font-size: 0.83rem;
+    line-height: 1.7;
+  }
+  .report-box::-webkit-scrollbar { width: 6px; }
+  .report-box::-webkit-scrollbar-track { background: #0d1117; }
+  .report-box::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+
+  .md-h1 { font-size: 1.1rem; font-weight: 700; color: #f0f6fc; margin: 12px 0 6px; border-bottom: 1px solid #30363d; padding-bottom: 4px; }
+  .md-h2 { font-size: 0.95rem; font-weight: 700; color: #58a6ff; margin: 14px 0 6px; }
+  .md-h3 { font-size: 0.88rem; font-weight: 600; color: #c9d1d9; margin: 10px 0 4px; }
+  .md-p  { margin: 4px 0; color: #c9d1d9; }
+  .md-blockquote { border-left: 3px solid #30363d; padding-left: 10px; color: #8b949e; margin: 6px 0; font-style: italic; }
+  .md-ul { padding-left: 18px; margin: 4px 0; }
+  .md-ul li { margin: 2px 0; }
+  .md-ol { padding-left: 18px; margin: 4px 0; }
+  .md-ol li { margin: 2px 0; }
+  .md-code { background: #161b22; border: 1px solid #30363d; border-radius: 4px; padding: 8px 12px; font-family: monospace; font-size: 0.8rem; overflow-x: auto; margin: 6px 0; white-space: pre; }
+  .md-inline-code { background: #161b22; border-radius: 3px; padding: 1px 5px; font-family: monospace; font-size: 0.82em; color: #ff7b72; }
+  .md-bold { font-weight: 700; color: #f0f6fc; }
+  .md-hr { border: none; border-top: 1px solid #30363d; margin: 10px 0; }
+  .md-table-wrap { overflow-x: auto; margin: 8px 0; }
+  .md-table { border-collapse: collapse; width: 100%; font-size: 0.78rem; }
+  .md-table th { background: #1c2128; color: #f0f6fc; padding: 6px 10px; border: 1px solid #30363d; text-align: left; }
+  .md-table td { padding: 5px 10px; border: 1px solid #30363d; color: #c9d1d9; }
+  .md-table tr:nth-child(even) td { background: #161b22; }
+
+  /* Severity badges */
+  .sev { display: inline-block; border-radius: 4px; padding: 1px 6px; font-size: 0.7rem; font-weight: 700; }
+  .sev-CRITICAL { background: #3d1a1a; color: #f85149; border: 1px solid #f85149; }
+  .sev-HIGH     { background: #2d1f00; color: #d29922; border: 1px solid #d29922; }
+  .sev-MEDIUM   { background: #1a2a1a; color: #3fb950; border: 1px solid #3fb950; }
+  .sev-LOW      { background: #1a1f2d; color: #58a6ff; border: 1px solid #58a6ff; }
+  .sev-INFO     { background: #1c2128; color: #8b949e; border: 1px solid #30363d; }
+
+  /* Spinner */
+  .spinner-wrap {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 500px;
+    gap: 16px;
+  }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid #30363d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner-text { color: #8b949e; font-size: 0.85rem; }
+  .spinner-agents { display: flex; gap: 8px; margin-top: 4px; }
+  .agent-pill {
+    background: #1c2128;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 3px 10px;
+    font-size: 0.72rem;
+    color: #58a6ff;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .agent-pill:nth-child(2) { animation-delay: .2s; }
+  .agent-pill:nth-child(3) { animation-delay: .4s; }
+  .agent-pill:nth-child(4) { animation-delay: .6s; }
+  @keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:1} }
+
+  .section-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: #484f58;
+    margin-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🔍</div>
+  <div>
+    <h1>Multi-Agent Code Review System</h1>
+    <p>Powered by 4 AI agents running in parallel</p>
+  </div>
+  <div class="badge">⚡ Static Analysis Mode</div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT: Editor -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot dot-blue"></div>
+      <h2>Code Editor</h2>
+    </div>
+    <div class="panel-body">
+      <div class="filename-row">
+        <label for="filename">Filename:</label>
+        <input type="text" id="filename" value="sample_code.py" placeholder="e.g. main.py">
+      </div>
+      <textarea id="code-editor" spellcheck="false" placeholder="Paste your Python code here…"></textarea>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="loadSample()">📂 Load Sample</button>
+        <button class="btn btn-primary" id="run-btn" onclick="runReview()">Run Review →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Results -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot dot-green"></div>
+      <h2>Review Results</h2>
+      <span id="result-timestamp" style="margin-left:auto;font-size:0.72rem;color:#484f58;"></span>
+    </div>
+    <div class="panel-body" style="padding:0;">
+
+      <!-- Placeholder -->
+      <div id="results-placeholder">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="1.2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+        <p>Run a review to see results</p>
+      </div>
+
+      <!-- Spinner -->
+      <div class="spinner-wrap" id="spinner">
+        <div class="spinner"></div>
+        <div class="spinner-text">Agents analysing your code…</div>
+        <div class="spinner-agents">
+          <span class="agent-pill">🔒 Security</span>
+          <span class="agent-pill">⚡ Performance</span>
+          <span class="agent-pill">🎨 Style</span>
+          <span class="agent-pill">🧠 Orchestrator</span>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div id="results-content" style="padding:20px;">
+
+        <!-- Score + stats -->
+        <div class="score-section">
+          <div class="score-circle" id="score-circle">
+            <span class="score-number" id="score-number">—</span>
+            <span class="score-label">/ 100</span>
+          </div>
+          <div class="score-meta">
+            <h3 id="score-verdict">Awaiting review</h3>
+            <div class="stats-row">
+              <div class="stat-chip stat-total">
+                <span class="stat-val" id="stat-total">0</span>
+                <span class="stat-key">Findings</span>
+              </div>
+              <div class="stat-chip stat-critical">
+                <span class="stat-val" id="stat-critical">0</span>
+                <span class="stat-key">Critical</span>
+              </div>
+              <div class="stat-chip stat-high">
+                <span class="stat-val" id="stat-high">0</span>
+                <span class="stat-key">High</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Agent bars -->
+        <div class="section-label">Agent Scores</div>
+        <div class="agent-bars" id="agent-bars"></div>
+
+        <!-- Report -->
+        <div class="section-label" style="margin-top:16px;">Detailed Report</div>
+        <div class="report-box" id="report-box"></div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Markdown renderer ──────────────────────────────────────────────────────
+function renderMarkdown(md) {
+  const lines = md.split('\n');
+  let html = '';
+  let inCode = false, codeBuf = '', inTable = false, tableRows = [];
+
+  function flushTable() {
+    if (!tableRows.length) return;
+    let t = '<div class="md-table-wrap"><table class="md-table">';
+    tableRows.forEach((row, i) => {
+      const cells = row.split('|').map(c => c.trim()).filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+      if (i === 0) {
+        t += '<tr>' + cells.map(c => `<th>${inlineRender(c)}</th>`).join('') + '</tr>';
+      } else if (i === 1 && /^[\s|:-]+$/.test(row)) {
+        // separator row — skip
+      } else {
+        t += '<tr>' + cells.map(c => `<td>${inlineRender(c)}</td>`).join('') + '</tr>';
+      }
+    });
+    t += '</table></div>';
+    html += t;
+    tableRows = [];
+    inTable = false;
+  }
+
+  function inlineRender(text) {
+    // severity badges
+    text = text.replace(/\b(CRITICAL|HIGH|MEDIUM|LOW|INFO)\b/g, '<span class="sev sev-$1">$1</span>');
+    // bold
+    text = text.replace(/\*\*(.+?)\*\*/g, '<span class="md-bold">$1</span>');
+    // italic
+    text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    // inline code
+    text = text.replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>');
+    return text;
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Code fence
+    if (line.startsWith('```')) {
+      if (!inCode) { inCode = true; codeBuf = ''; continue; }
+      else { html += `<pre class="md-code">${escHtml(codeBuf.trimEnd())}</pre>`; inCode = false; codeBuf = ''; continue; }
+    }
+    if (inCode) { codeBuf += line + '\n'; continue; }
+
+    // Table
+    if (line.includes('|')) {
+      inTable = true;
+      tableRows.push(line);
+      continue;
+    } else if (inTable) {
+      flushTable();
+    }
+
+    // Headings
+    if (line.startsWith('### ')) { html += `<div class="md-h3">${inlineRender(line.slice(4))}</div>`; continue; }
+    if (line.startsWith('## '))  { html += `<div class="md-h2">${inlineRender(line.slice(3))}</div>`; continue; }
+    if (line.startsWith('# '))   { html += `<div class="md-h1">${inlineRender(line.slice(2))}</div>`; continue; }
+
+    // Blockquote
+    if (line.startsWith('> ')) { html += `<div class="md-blockquote">${inlineRender(line.slice(2))}</div>`; continue; }
+
+    // HR
+    if (/^---+$/.test(line.trim())) { html += '<hr class="md-hr">'; continue; }
+
+    // Ordered list
+    if (/^\d+\. /.test(line)) { html += `<ol class="md-ol"><li>${inlineRender(line.replace(/^\d+\. /, ''))}</li></ol>`; continue; }
+
+    // Unordered list
+    if (/^[-*] /.test(line)) { html += `<ul class="md-ul"><li>${inlineRender(line.slice(2))}</li></ul>`; continue; }
+
+    // Blank line
+    if (line.trim() === '') { html += '<div style="height:6px"></div>'; continue; }
+
+    // Paragraph
+    html += `<div class="md-p">${inlineRender(line)}</div>`;
+  }
+
+  if (inTable) flushTable();
+  if (inCode) html += `<pre class="md-code">${escHtml(codeBuf)}</pre>`;
+
+  return html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Score helpers ──────────────────────────────────────────────────────────
+function scoreClass(s) {
+  if (s >= 70) return 'score-green';
+  if (s >= 40) return 'score-orange';
+  return 'score-red';
+}
+function scoreVerdict(s) {
+  if (s >= 90) return '🟢 Excellent quality';
+  if (s >= 70) return '🟡 Good — minor issues';
+  if (s >= 40) return '🟠 Needs improvement';
+  return '🔴 Critical issues found';
+}
+function barColor(s) {
+  if (s >= 70) return '#3fb950';
+  if (s >= 40) return '#d29922';
+  return '#f85149';
+}
+
+const AGENT_LABELS = {
+  security:    '🔒 Security',
+  performance: '⚡ Performance',
+  style:       '🎨 Style',
+};
+
+// ── Load sample ────────────────────────────────────────────────────────────
+async function loadSample() {
+  try {
+    const r = await fetch('/sample');
+    const text = await r.text();
+    document.getElementById('code-editor').value = text;
+    document.getElementById('filename').value = 'sample_code.py';
+  } catch(e) {
+    alert('Could not load sample: ' + e.message);
+  }
+}
+
+// ── Run review ─────────────────────────────────────────────────────────────
+async function runReview() {
+  const code = document.getElementById('code-editor').value.trim();
+  const filename = document.getElementById('filename').value.trim() || 'untitled.py';
+  if (!code) { alert('Please paste some code first.'); return; }
+
+  // Show spinner
+  document.getElementById('results-placeholder').style.display = 'none';
+  document.getElementById('results-content').style.display = 'none';
+  const spinnerEl = document.getElementById('spinner');
+  spinnerEl.style.display = 'flex';
+  document.getElementById('run-btn').disabled = true;
+
+  try {
+    const resp = await fetch('/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, filename }),
+    });
+    const data = await resp.json();
+
+    if (data.error) { alert('Error: ' + data.error); return; }
+
+    // Score
+    const score = Math.round(data.score);
+    const cls = scoreClass(score);
+    const circle = document.getElementById('score-circle');
+    circle.className = 'score-circle ' + cls;
+    document.getElementById('score-number').textContent = score;
+    document.getElementById('score-verdict').textContent = scoreVerdict(score);
+
+    // Stats
+    document.getElementById('stat-total').textContent    = data.findings_count ?? 0;
+    document.getElementById('stat-critical').textContent = data.critical_count ?? 0;
+    document.getElementById('stat-high').textContent     = data.high_count ?? 0;
+
+    // Agent bars
+    const barsEl = document.getElementById('agent-bars');
+    barsEl.innerHTML = '';
+    const agentScores = data.agent_scores || {};
+    const agentOrder = ['security', 'performance', 'style'];
+    agentOrder.forEach(key => {
+      const val = agentScores[key] !== undefined ? agentScores[key] : null;
+      if (val === null) return;
+      const color = barColor(val);
+      barsEl.innerHTML += `
+        <div class="agent-bar-row">
+          <div class="agent-bar-label">
+            <span>${AGENT_LABELS[key] || key}</span>
+            <span>${val.toFixed(1)}/100</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${val}%;background:${color};"></div>
+          </div>
+        </div>`;
+    });
+
+    // Report
+    document.getElementById('report-box').innerHTML = renderMarkdown(data.report || '');
+
+    // Timestamp
+    document.getElementById('result-timestamp').textContent =
+      new Date().toLocaleTimeString();
+
+    // Show results
+    spinnerEl.style.display = 'none';
+    document.getElementById('results-content').style.display = 'block';
+
+  } catch(e) {
+    alert('Request failed: ' + e.message);
+    spinnerEl.style.display = 'none';
+    document.getElementById('results-placeholder').style.display = 'flex';
+  } finally {
+    document.getElementById('run-btn').disabled = false;
+  }
+}
+
+// Load sample on page load for a nice first impression
+window.addEventListener('DOMContentLoaded', loadSample);
+</script>
+</body>
+</html>
